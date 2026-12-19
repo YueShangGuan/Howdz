@@ -151,7 +151,8 @@ const genExportKey = async () => {
     showRefreshBtn,
     tabList,
     showTabSwitchBtn,
-    enableKeydownSwitchTab
+    enableKeydownSwitchTab,
+    enableWheelSwitchTab
   } = store
   genExportKeyLoading.value = true
   try {
@@ -163,7 +164,8 @@ const genExportKey = async () => {
       showRefreshBtn,
       tabList,
       showTabSwitchBtn,
-      enableKeydownSwitchTab
+      enableKeydownSwitchTab,
+      enableWheelSwitchTab
     })
     const zipData = zip(dataToString)
     const toMd5 = md5(zipData)
@@ -209,6 +211,7 @@ const handleExportJson = () => {
       tabList,
       showTabSwitchBtn,
       enableKeydownSwitchTab,
+      enableWheelSwitchTab,
       backgroundEffectActive
     } = store
     const dataToString = JSON.stringify(
@@ -221,6 +224,7 @@ const handleExportJson = () => {
         tabList,
         showTabSwitchBtn,
         enableKeydownSwitchTab,
+        enableWheelSwitchTab,
         backgroundEffectActive
       },
       null,
@@ -245,6 +249,7 @@ const updateConfig = (data: any) => {
     tabList,
     showTabSwitchBtn,
     enableKeydownSwitchTab,
+    enableWheelSwitchTab,
     backgroundEffectActive
   } = data
   store.updateStates([
@@ -255,6 +260,7 @@ const updateConfig = (data: any) => {
     { key: 'showRefreshBtn', value: showRefreshBtn },
     { key: 'showTabSwitchBtn', value: showTabSwitchBtn },
     { key: 'enableKeydownSwitchTab', value: enableKeydownSwitchTab },
+    { key: 'enableWheelSwitchTab', value: enableWheelSwitchTab ?? false },
     { key: 'backgroundEffectActive', value: backgroundEffectActive }
   ])
   store.updateGlobal(global)

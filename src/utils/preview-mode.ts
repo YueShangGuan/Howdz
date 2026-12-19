@@ -42,6 +42,7 @@ export async function setPreviewModeData(previewKey: string) {
     tabList,
     showTabSwitchBtn,
     enableKeydownSwitchTab,
+    enableWheelSwitchTab,
     backgroundEffectActive
   } = data
   store.updateStates([
@@ -52,6 +53,7 @@ export async function setPreviewModeData(previewKey: string) {
     { key: 'showRefreshBtn', value: showRefreshBtn },
     { key: 'showTabSwitchBtn', value: showTabSwitchBtn },
     { key: 'enableKeydownSwitchTab', value: enableKeydownSwitchTab },
+    { key: 'enableWheelSwitchTab', value: enableWheelSwitchTab ?? false },
     { key: 'backgroundEffectActive', value: backgroundEffectActive }
   ])
   store.updateGlobal(global)

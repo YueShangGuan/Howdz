@@ -36,13 +36,12 @@
             >
               <template v-if="element.type !== 'folder'">
                 <img v-if="element.iconType === 'network'" :src="element.iconPath" alt="">
-                <div
+                <TextIcon
                   v-if="element.iconType === 'text'"
-                  :style="{ fontSize: iconSize, color: element.iconPath }"
-                  class="no-icon"
-                >
-                  {{ element.iconText || element.title.slice(0, 1) }}
-                </div>
+                  :text="element.iconText || element.title?.slice(0, 1)"
+                  :size="getIconTextFontSize(element)"
+                  :color="element.iconPath"
+                />
               </template>
               <svg
                 v-else
@@ -134,13 +133,12 @@
                     :src="element.iconPath"
                     alt=""
                   >
-                  <div
+                  <TextIcon
                     v-if="element.iconType === 'text'"
-                    :style="{ fontSize: iconSize, color: element.iconPath }"
-                    class="no-icon"
-                  >
-                    {{ element.iconText || element.title.slice(0, 1) }}
-                  </div>
+                    :text="element.iconText || element.title?.slice(0, 1)"
+                    :size="getIconTextFontSize(element)"
+                    :color="element.iconPath"
+                  />
                 </template>
               </div>
               <div class="tile-title" :style="`font-size: ${textFontSize};color: ${textColor};${linesNumberStyle}`">
@@ -223,13 +221,15 @@ import ConfigDialog from './ConfigDialog.vue'
 import MoveDialog from './MoveDialog.vue'
 import ActionPopover from '@/components/Action/ActionPopover.vue'
 import Icon from '@/components/Tools/Icon.vue'
+import TextIcon from '@/components/Tools/TextIcon.vue'
 import IframeOpener from '@/components/Global/IframeOpener.vue'
 import MouseMenuDirective from '@/plugins/mouse-menu'
 import { ElNotification } from 'element-plus'
 import { uid } from '@/utils'
+import { getFittedIconTextSize } from '@/utils/text-icon'
 import { useI18n } from 'vue-i18n'
 import type { MenuSetting } from '@howdyjs/mouse-menu'
-import { isURL, judgeAddHttps } from '@/utils'
+import { isURL, judgeAddHttps, execCopy } from '@/utils'
 
 const props = defineProps({
   componentSetting: {
@@ -265,6 +265,14 @@ const iconSize = computed(() => props.componentSetting.iconSize + 'px')
 const textFontSize = computed(() => props.componentSetting.textFontSize + 'px')
 const textColor = computed(() => props.componentSetting.textColor)
 const padding = computed(() => props.componentSetting.padding + 'px')
+const getIconTextFontSize = (element: Bookmark) => {
+  if (element.iconTextSize) return element.iconTextSize
+  return getFittedIconTextSize(
+    element.iconText || element.title?.slice(0, 1),
+    props.componentSetting.iconSize,
+    props.componentSetting.boxSize
+  )
+}
 const boxWrapperSize = computed(
   () =>
     `${
@@ -319,6 +327,20 @@ const menuList = ref<MenuSetting[]>([
     fn: (params: any) => {
       const target = judgeAddHttps(params.element.url as string)
       iframeOpener.value.open(target)
+    },
+    hidden: (params: any) => params.element.type === 'folder'
+  },
+  {
+    label: () => t('复制网址'),
+    customClass: 'skip-icon',
+    fn: async (params: any) => {
+      const target = judgeAddHttps(params.element.url as string)
+      try {
+        await navigator.clipboard.writeText(target)
+      } catch {
+        execCopy(target)
+      }
+      ElNotification({ title: t('提示'), type: 'success', message: t('复制成功') })
     },
     hidden: (params: any) => params.element.type === 'folder'
   },
@@ -735,10 +757,6 @@ onBeforeUnmount(() => {
       img {
         width: v-bind('iconSize');
         height: v-bind('iconSize');
-      }
-      .no-icon {
-        font-weight: bold;
-        padding-bottom: 1px;
       }
     }
     .tile-title {

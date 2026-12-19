@@ -68,7 +68,7 @@
         <div class="color-setting">
           <template v-if="activeIcon">
             <div class="label">{{ $t('选择颜色') }}: </div>
-            <el-color-picker v-model="colorSetting" :disabled="!isSingleColor" popper-class="global-iconify-color-picker"></el-color-picker>
+            <QuickColorPicker v-model="colorSetting" :disabled="!isSingleColor" popper-class="global-iconify-color-picker" />
             <div class="color-text">({{ isSingleColor ? colorSetting : '多色图标不可设置' }})</div>
           </template>
         </div>
@@ -89,6 +89,7 @@
 import { computed } from 'vue';
 import { ref } from 'vue'
 import request from '@/utils/request'
+import QuickColorPicker from '@/components/FormControl/QuickColorPicker.vue'
 type IconBody = {
   width: number;
   height: number;

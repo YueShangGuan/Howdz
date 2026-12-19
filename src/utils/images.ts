@@ -1,4 +1,72 @@
-import { apiURL } from '@/global'
+import { useStore } from '@/store'
+
+function getIconServer() {
+  try {
+    return (useStore().global.iconServer || '').trim()
+  } catch {
+    return ''
+  }
+}
+
+function normalizeIconServer(server: string) {
+  let result = server.trim()
+  if (!result) return ''
+  if (result.startsWith('//')) {
+    result = `https:${result}`
+  } else if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(result)) {
+    result = `https://${result}`
+  }
+  try {
+    const url = new URL(result)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return ''
+    return result.replace(/\/+$/, '')
+  } catch {
+    return ''
+  }
+}
+
+export function isIconServerConfigured() {
+  return !!normalizeIconServer(getIconServer())
+}
+
+/**
+ * Build the URL of a site's favicon, used when no icon server is configured.
+ * Sites entered without a protocol fall back to https, matching website URL handling.
+ */
+export function getSiteFavicon(target: string) {
+  const input = target.trim()
+  if (!input) return ''
+  let url: URL
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `https://${input}`)
+  } catch {
+    return ''
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return ''
+  return `${url.origin}/favicon.ico`
+}
+
+/**
+ * Build an icon request for the configured icon server.
+ * Returns an empty string when no valid icon server is configured.
+ * A `{url}` placeholder in the configured address is supported for custom services.
+ */
+function getIconApiUrl(target: string, apiPath: string, extraQuery: string[] = []) {
+  const server = normalizeIconServer(getIconServer())
+  if (!server) return ''
+  const site = target.trim().replace(/^https?:\/\//i, '')
+  if (server.includes('{url}')) {
+    return server.replace(/\{url\}/g, encodeURIComponent(site))
+  }
+  const endpoint = /\/api\/icon(?:\/v2)?$/i.test(server) ? server : `${server}${apiPath}`
+  const query = [`url=${encodeURIComponent(site)}`, ...extraQuery]
+  return `${endpoint}${endpoint.includes('?') ? '&' : '?'}${query.join('&')}`
+}
+
+function getIconUrl(target: string, apiPath: string, extraQuery: string[] = []) {
+  return getIconApiUrl(target, apiPath, extraQuery) || getSiteFavicon(target)
+}
+
 export function getBase64ByAjax(url: string, formatter = 'image/png', processFn?: any, timeout?: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -83,29 +151,36 @@ export function getTransparentIcon(url: string): Promise<string> {
 }
 
 export function getTargetIcon(target: string, type: 'redirect' | 'source' = 'redirect', disabledCache = false) {
-  let result = `${apiURL}/api/icon?url=${encodeURIComponent(target.replace(/http(s)?:\/\//, ''))}`
+  const extraQuery: string[] = []
   if (type === 'source') {
-    result += '&type=source'
+    extraQuery.push('type=source')
   }
   if (disabledCache) {
-    result += '&disabledCache=1'
+    extraQuery.push('disabledCache=1')
   }
-  return result
+  return getIconUrl(target, '/api/icon', extraQuery)
 }
 
 export async function getTargetIconLink(target: string, disabledCache = false) {
-  let result = `${apiURL}/api/icon?url=${encodeURIComponent(target.replace(/http(s)?:\/\//, ''))}`
+  const extraQuery: string[] = []
   if (disabledCache) {
-    result += '&disabledCache=1'
+    extraQuery.push('disabledCache=1')
   }
-  result += '&type=link'
+  extraQuery.push('type=link')
+  const result = getIconApiUrl(target, '/api/icon', extraQuery)
+  if (!result) {
+    return getSiteFavicon(target)
+  }
+  if (normalizeIconServer(getIconServer()).includes('{url}')) {
+    return result
+  }
   const res = await fetch(result)
   const link = await res.text()
   return link
 }
 
 export function getTargetIconV2(target: string) {
-  return `${apiURL}/api/icon/v2?url=${encodeURIComponent(target.replace(/http(s)?:\/\//, ''))}`
+  return getIconUrl(target, '/api/icon/v2')
 }
 
 export function cutImageBase64(file: File, wid: number, quality = 1) {

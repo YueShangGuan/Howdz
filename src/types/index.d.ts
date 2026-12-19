@@ -15,6 +15,7 @@ interface GlobalOptions {
   loadHarmonyOSFont?: boolean;
   siteTitle?: string;
   siteIcon?: string;
+  iconServer?: string;
   disabledDialogAnimation?: boolean;
   showMenuBtn?: boolean;
 }
@@ -80,6 +81,7 @@ interface Bookmark {
   iconType?: 'api' | 'text' | 'network',
   iconPath?: string,
   iconText?: string,
+  iconTextSize?: number,
   bgColor?: string,
   children?: Bookmark[]
 }

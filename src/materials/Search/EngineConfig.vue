@@ -182,12 +182,11 @@
 <script lang="ts">
 import { defineComponent, onMounted, ref, nextTick, reactive, computed, toRaw } from 'vue'
 import Draggable from 'vuedraggable'
-import { getTargetIcon } from '@/utils/images'
+import { getTargetIcon, getTargetIconLink } from '@/utils/images'
 import Tips from '@/components/Tools/Tips.vue'
 import IconifyPicker from '@/components/Tools/IconifyPicker.vue'
 import { uid } from '@/utils'
 import { useI18n } from 'vue-i18n'
-import request from '@/utils/request'
 const iconTypeList = [
   {
     label: 'API获取',
@@ -325,10 +324,7 @@ export default defineComponent({
         if (valid) {
           if (state.formData.iconType === 'api' && tempIconLink.value) {
             try {
-              const iconPath = await request({
-                url: `/api/icon?url=${encodeURIComponent(state.formData.link)}&type=link`,
-                return : 'text'
-              })
+              const iconPath = await getTargetIconLink(state.formData.link)
               if (iconPath) {
                 state.formData.iconType = 'network'
                 state.formData.iconPath = iconPath

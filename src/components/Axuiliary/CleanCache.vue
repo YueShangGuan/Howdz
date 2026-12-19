@@ -17,6 +17,7 @@ import { ref } from 'vue'
 import { isSupportIndexDB, localImg, localThumbImg } from '@/plugins/local-img'
 import { useI18n } from 'vue-i18n'
 import Confirm from '@/components/Tools/Confirm.vue'
+import { QUICK_COLORS_STORAGE_KEY } from '@/hooks/useQuickColors'
 
 const { t } = useI18n()
 const confirmRef = ref()
@@ -26,6 +27,7 @@ const showConfirm = async () => {
     await confirmRef.value.confirm(`❗ ${t('clearDataTips')}`, { height: 150 })
     localStorage.removeItem('config')
     localStorage.removeItem('global')
+    localStorage.removeItem(QUICK_COLORS_STORAGE_KEY)
     if (isSupportIndexDB) {
       await localImg.clear()
       await localThumbImg.clear()

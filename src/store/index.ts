@@ -52,6 +52,7 @@ export const useStore = defineStore({
         loadHarmonyOSFont: false,
         siteTitle: '',
         siteIcon: '',
+        iconServer: '',
         disabledDialogAnimation: false,
         showMenuBtn: true,
         ...getLocalGlobal()
@@ -63,6 +64,7 @@ export const useStore = defineStore({
       showRefreshBtn: true,
       showTabSwitchBtn: true as boolean | number,
       enableKeydownSwitchTab: true,
+      enableWheelSwitchTab: false,
       wallpaperCollectionList: [] as string[],
       realBackgroundURL: '',
       backgroundEffectActive: 0
@@ -196,6 +198,7 @@ export const useStore = defineStore({
       'tabList',
       'showTabSwitchBtn',
       'enableKeydownSwitchTab',
+      'enableWheelSwitchTab',
       'wallpaperCollectionList',
       'backgroundEffectActive'
     ]

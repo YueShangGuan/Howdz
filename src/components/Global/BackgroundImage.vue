@@ -103,6 +103,7 @@ const getURL = (input: string) => {
   const match = input.match(reg)
   return match && match.length >= 2 ? match[1] : ''
 }
+const isLocalFileResource = (url: string) => /^(?:file:|[a-z]:[\\/]|\\\\)/i.test(url.trim())
 
 const backgroundURL = computed(() => {
   if (props.background && props.background.includes('url')) {
@@ -155,6 +156,18 @@ watch(
 let directToUnsplash = false // 是否直连到Unsplash获取随机图
 const updateBackground = async () => {
   const val = backgroundURL.value
+  if (val && isLocalFileResource(val)) {
+    if (!localFileTipShown) {
+      localFileTipShown = true
+      ElNotification({
+        title: t('提示'),
+        type: 'warning',
+        message: t('不支持本地文件路径，请使用本地图片库上传图片')
+      })
+    }
+    store.updateState({ key: 'realBackgroundURL', value: '' })
+    return
+  }
   if (val && val.includes('randomPhoto')) {
     try {
       let result
@@ -165,7 +178,7 @@ const updateBackground = async () => {
         if (result === realBackgroundURL.value) {
           // 随机出的图片跟原本一致会导致onload不执行
           setTimeout(() => {
-            if (bgDom.value.style) bgDom.value.style.filter = 'blur(0)'
+            if (bgDom.value) bgDom.value.style.filter = 'blur(0)'
           }, 500)
         }
       } else {
@@ -205,7 +218,7 @@ const updateBackground = async () => {
     if (result) {
       if (result === realBackgroundURL.value) {
         setTimeout(() => {
-          if (bgDom.value.style) bgDom.value.style.filter = 'blur(0)'
+          if (bgDom.value) bgDom.value.style.filter = 'blur(0)'
         }, 500)
       }
       store.updateState({ key: 'realBackgroundURL', value: result })
@@ -220,6 +233,7 @@ const updateBackground = async () => {
 const videoURL = computed(() => {
   if (props.background && props.background.includes('url')) {
     const url = getURL(props.background)
+    if (isLocalFileResource(url)) return ''
     if (['.mp4', '.webm', '.flv', '.avi', 'video'].some(item => url.includes(item))) {
       return url
     }
@@ -230,6 +244,7 @@ const videoURL = computed(() => {
 const iframeURL = computed(() => {
   if (props.background && props.background.includes('url')) {
     const url = getURL(props.background)
+    if (isLocalFileResource(url)) return ''
     if (['.html', 'static.howdz.xyz', 'iframe='].some(item => url.includes(item))) {
       return url
     }
@@ -237,15 +252,17 @@ const iframeURL = computed(() => {
   return ''
 })
 
-const bgDom = ref()
+const bgDom = ref<HTMLImageElement>()
 let leaveAnimation: Animation | null = null
+let enterAnimation: Animation | null = null
+let localFileTipShown = false
 const refresh = async () => {
   time.value = +new Date()
-  if (bgDom.value) {
-    if (!bgDom.value.animate) return
-  }
+  const img = bgDom.value
+  if (!img || typeof img.animate !== 'function') return
   try {
-    leaveAnimation = bgDom.value.animate(
+    if (enterAnimation) enterAnimation.cancel()
+    const animation = img.animate(
       [
         {
           filter: 'blur(20px)',
@@ -257,40 +274,53 @@ const refresh = async () => {
       ],
       400
     )
-    if (leaveAnimation) {
-      await leaveAnimation.finished
+    leaveAnimation = animation
+    await animation.finished
+    // 动画期间可能已切换页签或更换壁纸，此时图片节点已被销毁
+    if (bgDom.value === img && leaveAnimation === animation) {
+      img.style.filter = 'blur(60px)'
     }
-    bgDom.value.style.filter = 'blur(60px)'
   } catch {
-    // cancel
-    console.log('cancel')
+    // 动画被新的加载或刷新取消
   }
 }
 
 const handleImgLoad = async () => {
-  if (bgDom.value) {
-    // Set cache background to indexDB when is in random photo mode
-    if (backgroundURL.value && backgroundURL.value.includes('randomPhoto') && isSupportIndexDB) {
-      setCacheBgImg(bgDom.value)
-    }
-    if (bgDom.value.style) bgDom.value.style.opacity = 1
-    if (!bgDom.value.animate) return
-    if (leaveAnimation) leaveAnimation.cancel()
-    const changeAnimation = bgDom.value.animate(
-      [
-        {
-          filter: 'blur(20px)',
-          tarnsform: 'scale(1,1)'
-        },
-        {
-          filter: 'blur(0)',
-          tarnsform: 'scale(1)'
-        }
-      ],
-      400
-    )
-    await changeAnimation.finished
-    if (bgDom.value.style) bgDom.value.style.filter = 'blur(0)'
+  const img = bgDom.value
+  if (!img) return
+  // Set cache background to indexDB when is in random photo mode
+  if (backgroundURL.value && backgroundURL.value.includes('randomPhoto') && isSupportIndexDB) {
+    setCacheBgImg(img)
+  }
+  img.style.opacity = '1'
+  if (typeof img.animate !== 'function') return
+  if (leaveAnimation) {
+    leaveAnimation.cancel()
+    leaveAnimation = null
+  }
+  if (enterAnimation) enterAnimation.cancel()
+  const animation = img.animate(
+    [
+      {
+        filter: 'blur(20px)',
+        tarnsform: 'scale(1,1)'
+      },
+      {
+        filter: 'blur(0)',
+        tarnsform: 'scale(1)'
+      }
+    ],
+    400
+  )
+  enterAnimation = animation
+  try {
+    await animation.finished
+  } catch {
+    return
+  }
+  // 快速切换页签时图片节点可能已被卸载，不能直接访问 bgDom.value.style
+  if (bgDom.value === img && enterAnimation === animation) {
+    img.style.filter = 'blur(0)'
   }
 }
 

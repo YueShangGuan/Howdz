@@ -3,7 +3,7 @@
     v-model="dialogVisible"
     :title="state.formData.id ? $t('编辑书签'): $t('添加书签')"
     width="min(480px, 98vw)"
-    height="min(520px, 90vh)"
+    height="min(580px, 90vh)"
     custom-class="bookmark-config-dialog"
     @close="close"
   >
@@ -50,8 +50,20 @@
           <StandardColorPicker v-model="state.formData.iconPath" show-alpha />
         </el-form-item>
         <el-form-item v-if="state.formData.iconType === 'text'" :label="$t('图标文案')" prop="iconText">
-          <el-input v-model="state.formData.iconText" maxlength="1" style="width: 80px" />
-          <span class="font-tips-text">{{ $t('仅限一个字') }}</span>
+          <el-input v-model="state.formData.iconText" maxlength="4" style="width: 80px" />
+          <span class="font-tips-text">{{ $t('最多四个字，超过两个字自动换行') }}</span>
+        </el-form-item>
+        <el-form-item v-if="state.formData.iconType === 'text'" :label="$t('图标文字字号')">
+          <el-input-number
+            v-model="iconTextFontSize"
+            :min="4"
+            :max="120"
+            :step="1"
+            controls-position="right"
+            style="width: 100px"
+          />
+          <span class="font-tips-text">px</span>
+          <span class="font-tips-text">{{ $t('仅影响图标内的文字') }}</span>
         </el-form-item>
       </template>
       <template v-if="state.formData.type !== 'file'">
@@ -73,9 +85,12 @@
                 @load="imgLoading = false"
                 @error="imgLoading = false"
               >
-              <div v-if="state.formData.iconType === 'text'" :style="{ fontSize: iconSize, color: state.formData.iconPath }" class="no-icon">
-                {{ state.formData.iconText || state.formData.title?.slice(0,1) }}
-              </div>
+              <TextIcon
+                v-if="state.formData.iconType === 'text'"
+                :text="iconTextPreview"
+                :size="iconTextFontSize"
+                :color="state.formData.iconPath"
+              />
               <div v-if="state.formData.iconType === 'api' && imgLoading" class="img-loading">
                 <Icon name="loader-2" :size="iconSize" class="infinty-loading" />
               </div>
@@ -88,7 +103,7 @@
           </div>
         </el-form-item>
       </template>
-      <el-form-item v-if="state.formData.type === 'icon' && state.formData.iconType === 'api'" :label="$t('缓存图标')">
+      <el-form-item v-if="state.formData.type === 'icon' && state.formData.iconType === 'api' && iconServerConfigured" :label="$t('缓存图标')">
         <el-switch v-model="cacheIcon" />
       </el-form-item>
       <el-form-item v-if="state.formData.type === 'file'" :label="$t('书签HTML')">
@@ -130,11 +145,13 @@
 
 <script lang="ts" setup>
 import { ref, reactive, computed, watch, toRaw } from 'vue'
-import { getBase64ByAjax, getTargetIconLink, getTargetIconV2 } from '@/utils/images'
+import { getBase64ByAjax, getTargetIconLink, getTargetIconV2, isIconServerConfigured } from '@/utils/images'
 import StandardColorPicker from '@/components/FormControl/StandardColorPicker.vue'
 import IconifyPicker from '@/components/Tools/IconifyPicker.vue'
+import TextIcon from '@/components/Tools/TextIcon.vue'
 import { ElNotification } from 'element-plus'
 import { uid } from '@/utils'
+import { getFittedIconTextSize } from '@/utils/text-icon'
 import { useI18n } from 'vue-i18n'
 import request from '@/utils/request'
 const iconTypeList = [
@@ -153,7 +170,7 @@ const iconTypeList = [
 ]
 
 const emit = defineEmits(['add', 'edit', 'import'])
-defineProps({
+const props = defineProps({
   boxSize: String,
   boxRadius: String,
   iconSize: String
@@ -165,6 +182,7 @@ const tempIconLink = ref('')
 const cacheIcon = ref(true)
 const loading = ref(false)
 const imgLoading = ref(false)
+const iconServerConfigured = computed(() => isIconServerConfigured())
 
 const { t } = useI18n()
 
@@ -199,6 +217,21 @@ const showIconPreview = computed(() => {
   return (state.formData.iconType === 'api' && tempIconLink.value) ||
   (state.formData.iconType === 'network' && state.formData.iconPath) ||
   (state.formData.iconType === 'text' && state.formData.title)
+})
+const iconTextPreview = computed(() => {
+  return state.formData.iconText || state.formData.title?.slice(0, 1) || ''
+})
+const iconTextFontSize = computed({
+  get: () => {
+    return state.formData.iconTextSize ?? getFittedIconTextSize(
+      iconTextPreview.value,
+      props.iconSize,
+      props.boxSize
+    )
+  },
+  set: (value: number | undefined) => {
+    state.formData.iconTextSize = typeof value === 'number' ? value : undefined
+  }
 })
 
 const handleLinkInputBlur = () => {
@@ -255,9 +288,12 @@ const submit = () => {
       if (state.formData.type === 'icon') {
         try {
           if (cacheIcon.value && state.formData.iconType === 'api' && tempIconLink.value && state.formData.url) {
-            const base64 = await getBase64ByAjax(getTargetIconV2(state.formData.url), 'image/x-icon')
             state.formData.iconType = 'network'
-            state.formData.iconPath = base64
+            if (iconServerConfigured.value) {
+              state.formData.iconPath = await getBase64ByAjax(getTargetIconV2(state.formData.url), 'image/x-icon')
+            } else {
+              state.formData.iconPath = getTargetIconV2(state.formData.url)
+            }
           } else if (state.formData.iconType === 'api' && tempIconLink.value && state.formData.url) {
             state.formData.iconType = 'network'
             state.formData.iconPath = await getTargetIconLink(state.formData.url)
@@ -304,6 +340,7 @@ const open = (params?: Bookmark, parent?: Bookmark) => {
         title: params.title,
         url: params.url,
         iconText: params.iconText,
+        iconTextSize: params.iconTextSize,
         iconType: params.iconType,
         iconPath: params.iconPath,
         bgColor: params.bgColor,
@@ -423,9 +460,7 @@ defineExpose({
   align-items: center;
   justify-content: center;
   position: relative;
-  .no-icon {
-    font-weight: bold;
-  }
+  overflow: hidden;
 
   .img-loading {
     position: absolute;

@@ -106,6 +106,20 @@
           </div>
         </div>
         <div class="form-row-control">
+          <div class="label ellipsis" :title="$t('图标服务器')">
+            {{ $t('图标服务器') }}
+          </div>
+          <div class="content flex-center-y">
+            <el-input
+              v-model="state.formData.iconServer"
+              placeholder="https://kongfandong.cn"
+              clearable
+              style="width: 214px"
+            />
+            <Tips :content="$t('iconServerTips')" />
+          </div>
+        </div>
+        <div class="form-row-control">
           <div class="label ellipsis" :title="$t('禁用动画')">
             {{ $t('禁用动画') }}
           </div>
@@ -121,6 +135,15 @@
           <div class="content flex-center-y">
             <el-switch v-model="state.formData.showMenuBtn" style="width: 214px" />
             <Tips :content="$t('showMenuBtnTips')" />
+          </div>
+        </div>
+        <div class="form-row-control">
+          <div class="label ellipsis" :title="$t('滚轮切页')">
+            {{ $t('滚轮切页') }}
+          </div>
+          <div class="content flex-center-y">
+            <el-switch v-model="state.enableWheelSwitchTab" style="width: 214px" />
+            <Tips :content="$t('wheelSwitchTabTips')" />
           </div>
         </div>
       </el-form-item>
@@ -194,7 +217,8 @@ export default defineComponent({
     const state = reactive({
       formData: {
         ...store.global
-      }
+      },
+      enableWheelSwitchTab: store.enableWheelSwitchTab
     })
 
     const dialogVisible = ref(false)
@@ -221,6 +245,7 @@ export default defineComponent({
           state.formData = {
             ...store.global
           }
+          state.enableWheelSwitchTab = store.enableWheelSwitchTab
         } else {
           dialogVisible.value = false
         }
@@ -233,6 +258,7 @@ export default defineComponent({
 
     const submit = () => {
       store.updateGlobal(state.formData)
+      store.updateState({ key: 'enableWheelSwitchTab', value: state.enableWheelSwitchTab })
       document.title = state.formData.siteTitle || 'Howdz 起始页'
       if (state.formData.siteIcon) {
         const iconDom = document.querySelector("link[rel='icon']") as HTMLLinkElement

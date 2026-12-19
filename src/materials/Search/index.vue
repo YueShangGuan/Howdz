@@ -124,9 +124,12 @@
             <div class="link-list">
               <div v-for="(item,index) in bookmarkLink" :key="(item.title || '') + index" class="link-list-item" @click="handleLinkBookmarkJump(item)">
                 <img v-if="item.iconType === 'network'" :src="item.iconPath" alt="">
-                <div v-if="item.iconType === 'text'" class="no-icon">
-                  {{ item.iconText || item.title?.slice(0, 1) }}
-                </div>
+                <TextIcon
+                  v-if="item.iconType === 'text'"
+                  class="bookmark-link-icon"
+                  :text="item.iconText || item.title?.slice(0, 1)"
+                  :size="getBookmarkIconTextSize(item)"
+                />
                 <div class="tile-title">
                   {{ item.title }}
                 </div>
@@ -173,6 +176,8 @@ import { useStore } from '@/store'
 import { mapPosition } from '@/plugins/position-selector'
 import { getTargetIcon } from '@/utils/images'
 import request from '@/utils/request'
+import TextIcon from '@/components/Tools/TextIcon.vue'
+import { getFittedIconTextSize } from '@/utils/text-icon'
 const props = defineProps({
   componentSetting: {
     type: Object,
@@ -198,6 +203,12 @@ const linkSearchArrActive = ref(-1)
 const showTabTips = ref(false)
 const searchInput = ref()
 const bookmarkLink = ref<Bookmark[]>([])
+const bookmarkIconBoxScale = ref(1)
+
+const getBookmarkIconTextSize = (item: Bookmark) => {
+  if (item.iconTextSize) return item.iconTextSize * bookmarkIconBoxScale.value
+  return getFittedIconTextSize(item.iconText || item.title?.slice(0, 1), 20, 32)
+}
 
 const activeEngineItem = computed(() => {
   return (
@@ -359,6 +370,7 @@ async function linkSearch() {
     if (props.componentSetting.keywordLink && props.componentSetting.linkBookMark) {
       const findBookMarkMaterial = store.list.find((c: ComponentOptions) => c.material === 'Bookmark') || store.affix.find((c: ComponentOptions) => c.material === 'Bookmark')
       if (findBookMarkMaterial) {
+        bookmarkIconBoxScale.value = 32 / (Number(findBookMarkMaterial.componentSetting?.boxSize) || 36)
         const bookmarkList: Bookmark[] = []
         findBookMarkMaterial.componentSetting?.bookmark.map((b: Bookmark) => {
           if (b.type === 'folder' && b.children && b.children.length > 0) {
@@ -768,13 +780,11 @@ const textColor = computed(() => props.componentSetting.textColor || '#464650')
         background: #fff;
         box-sizing: border-box;
       }
-      .no-icon {
+      .bookmark-link-icon {
         width: 32px;
         height: 32px;
-        text-align: center;
-        line-height: 32px;
-        font-size: 20px;
-        font-weight: bold;
+        flex: 0 0 32px;
+        overflow: hidden;
         color: #262626;
         background: #fff;
         border-radius: 2px;

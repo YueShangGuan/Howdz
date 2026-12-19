@@ -8,6 +8,9 @@
   "permissions": [
     "tabs"
   ],
+  "host_permissions": [
+    "https://kongfandong.cn/*"
+  ],
   "background": {
     "service_worker": "sw.js"
   },

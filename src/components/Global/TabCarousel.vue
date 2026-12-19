@@ -21,10 +21,12 @@
 import { computed, onMounted, onUnmounted, ref, watch, nextTick } from 'vue'
 import { useStore } from '@/store'
 import { initSwipe } from '@/utils/swipe'
+import { playTabSwitchAnimation } from '@/utils/tab-switch-animation'
 const store = useStore()
 const tabList = computed(() => store.tabList)
 const showTabSwitchBtn = computed(() => store.showTabSwitchBtn)
 const enableKeydownSwitchTab = computed(() => store.enableKeydownSwitchTab)
+const enableWheelSwitchTab = computed(() => store.enableWheelSwitchTab)
 
 const handleSelected = (item: any) => {
   if (item.selected) return
@@ -60,6 +62,77 @@ const handleTabOrder = (type: 'prev' | 'next') => {
   store.updateTabSelected(nextId)
 }
 
+const switchTabByWheel = (type: 'prev' | 'next') => {
+  handleTabOrder(type)
+  playTabSwitchAnimation(type)
+}
+
+const isEditableElement = (el: Element | null) => {
+  return !!el?.closest('input, textarea, select, [contenteditable="true"], .ProseMirror-focused')
+}
+
+const canScrollableAncestorMove = (target: EventTarget | null, deltaY: number) => {
+  let el = target instanceof Element ? target : null
+  const root = (document.scrollingElement || document.documentElement) as HTMLElement
+  while (el && el !== document.body && el !== document.documentElement && el !== root) {
+    const overflowY = window.getComputedStyle(el).overflowY
+    if (/(auto|scroll|overlay)/.test(overflowY)) {
+      const maxScroll = el.scrollHeight - el.clientHeight
+      if (maxScroll > 1) {
+        if (deltaY > 0 && el.scrollTop < maxScroll - 1) return true
+        if (deltaY < 0 && el.scrollTop > 1) return true
+      }
+    }
+    el = el.parentElement
+  }
+  return false
+}
+
+const WHEEL_SWITCH_LOCK_TIME = 400
+let wheelSwitching = false
+let wheelUnlockTimer: number | undefined
+const releaseWheelSwitch = () => {
+  wheelSwitching = false
+  wheelUnlockTimer = undefined
+}
+const lockWheelSwitch = () => {
+  wheelSwitching = true
+  if (wheelUnlockTimer) window.clearTimeout(wheelUnlockTimer)
+  wheelUnlockTimer = window.setTimeout(releaseWheelSwitch, WHEEL_SWITCH_LOCK_TIME)
+}
+
+const wheelEvent = (e: WheelEvent) => {
+  if (wheelSwitching) {
+    e.preventDefault()
+    lockWheelSwitch()
+    return
+  }
+  if (!enableWheelSwitchTab.value || !store.isLock) return
+  if (!tabList.value || tabList.value.length <= 1) return
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return
+  if (!e.deltaY || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return
+  if (document.querySelector('.easy-dialog-main, .action-popover')) return
+  if (e.target instanceof Element && e.target.closest('.el-overlay, .el-popper, .__menu__wrapper, .el-message-box')) return
+  if (isEditableElement(document.activeElement)) return
+  if (canScrollableAncestorMove(e.target, e.deltaY)) return
+
+  const root = (document.scrollingElement || document.documentElement) as HTMLElement
+  const hasPageScroll = root.scrollHeight - root.clientHeight > 1
+  const atTop = root.scrollTop <= 1
+  const atBottom = root.scrollTop + root.clientHeight >= root.scrollHeight - 1
+  if (e.deltaY > 0) {
+    if (hasPageScroll && !atBottom) return
+    e.preventDefault()
+    switchTabByWheel('next')
+  } else {
+    if (hasPageScroll && !atTop) return
+    e.preventDefault()
+    switchTabByWheel('prev')
+  }
+  lockWheelSwitch()
+  window.scrollTo(0, 0)
+}
+
 const activeBlockInfo = ref({ width: 0, height: 0, left: window.innerWidth / 2, top: window.innerHeight })
 const activeSelectedIdx = computed(() => store.tabList.findIndex(i => i.selected))
 const handleActiveBlockMove = async () => {
@@ -79,6 +152,7 @@ watch(() => [activeSelectedIdx.value, showTabSwitchBtn.value], () => {
 })
 
 onMounted(() => {
+  window.addEventListener('wheel', wheelEvent, { passive: false })
   if (tabList.value && tabList.value.length > 1 && enableKeydownSwitchTab.value) {
     document.addEventListener('keydown', keydownEvent)
     window.addEventListener('resize', handleActiveBlockMove)
@@ -99,6 +173,8 @@ onMounted(() => {
   }
 })
 onUnmounted(() => {
+  window.removeEventListener('wheel', wheelEvent)
+  if (wheelUnlockTimer) window.clearTimeout(wheelUnlockTimer)
   document.removeEventListener('keydown', keydownEvent)
   window.removeEventListener('resize', handleActiveBlockMove)
 })
